@@ -9,9 +9,18 @@ const ZEILEN_ABSTAND = 12;
 const ERSTE_ZEILE = 2;
 const MELDUNG_ZEILE = ERSTE_ZEILE + MAX_ABFAHRTEN * ZEILEN_ABSTAND;
 const LINIE_SPALTE = 2;
-const ZIEL_SPALTE = 29;
+const ZIEL_SPALTE = 28;
 const RAND_RECHTS = 136;
 const LUECKE = 6;
+
+// Zielnamen kürzen, ohne dass etwas Wichtiges fehlt ("Bf. Schwarzenbek" -> "Schwarzenbek").
+function zielKurz(name) {
+  return String(name || '')
+    .replace(/^(Bf\.|Bahnhof)\s+/, '')
+    .replace(/Hauptbahnhof/g, 'Hbf')
+    .replace(/\s*\(Bahnhof\)$/, '')
+    .trim();
+}
 
 // Was rechts steht: "2 Min", "jetzt" oder bei langer Wartezeit die Uhrzeit.
 function minutenText(abfahrt) {
@@ -28,6 +37,9 @@ function rechts(text, endSpalte) {
 // Liefert die leuchtenden Punkte der ganzen Tafel.
 function baueTafel(abfahrten, meldung) {
   const alle = [];
+  // Alle Zeilen hören beim Ziel an derselben Stelle auf (Platz für die breiteste Minutenzahl "59 Min"),
+  // damit gekürzte Namen gleichmäßig aussehen.
+  const festesZielEnde = rechts('59', rechts('Min', RAND_RECHTS) - LUECKE) - LUECKE - 1;
   (abfahrten || []).slice(0, MAX_ABFAHRTEN).forEach((a, i) => {
     const zeile = ERSTE_ZEILE + i * ZEILEN_ABSTAND;
     const { zahl, einheit } = minutenText(a);
@@ -39,7 +51,7 @@ function baueTafel(abfahrten, meldung) {
     const zahlStart = rechts(zahl, zahlEnde);
     alle.push(...punkte(zahl, zahlStart, zeile));
     alle.push(...punkte(String(a.linie), LINIE_SPALTE, zeile));
-    const ziel = passend(a.ziel, zahlStart - LUECKE - ZIEL_SPALTE);
+    const ziel = passend(zielKurz(a.ziel), festesZielEnde - ZIEL_SPALTE + 1);
     alle.push(...punkte(ziel, ZIEL_SPALTE, zeile));
   });
   if (meldung) {
@@ -69,5 +81,6 @@ module.exports = {
   ZIEL_SPALTE,
   baueTafel,
   minutenText,
+  zielKurz,
   punktWeg,
 };

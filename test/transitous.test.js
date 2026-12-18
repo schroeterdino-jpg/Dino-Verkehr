@@ -54,7 +54,25 @@ test('vierstellige Linie und Ziel stoßen auf der Tafel nicht zusammen', () => {
   const l = abfahrtenAusAntwort(ANTWORT, 'Bf. Schwarzenbek', JETZT);
   const punkte = baueTafel(l, 'Fussweg 3 Min');
   assert.ok(punkte.every(([c]) => c >= 0 && c < SPALTEN));
-  // zwischen Linie (Ende Spalte 24) und Ziel (ab Spalte 29) bleibt in der ersten Zeile eine Lücke
+  // zwischen Linie (Ende Spalte 24) und Ziel (ab Spalte 28) bleibt in der ersten Zeile eine Lücke
   const zeile = punkte.filter(([, r]) => r >= 2 && r <= 8).map(([c]) => c);
-  assert.ok(!zeile.some((c) => c > 24 && c < 29));
+  assert.ok(!zeile.some((c) => c > 24 && c < 28));
+});
+
+test('Ziele: gleiche Schnittstelle in allen Zeilen, Schwarzenbek passt ganz', () => {
+  const { zielKurz } = require('../src/tafel');
+  assert.strictEqual(zielKurz('Bf. Schwarzenbek'), 'Schwarzenbek');
+  assert.strictEqual(zielKurz('Hamburg Hauptbahnhof'), 'Hamburg Hbf');
+  assert.strictEqual(zielKurz('Geesthacht, ZOB'), 'Geesthacht, ZOB');
+  const mk = (m, z) => ({ linie: '8524', ziel: z, minuten: m, uhrzeit: '17:59' });
+  const lang = 'Wahnsinnslangerzielname';
+  const ende = (m) => {
+    const p = baueTafel([mk(m, lang)], '');
+    return Math.max(...p.filter(([c]) => c < 100).map(([c]) => c));
+  };
+  assert.strictEqual(ende(6), ende(35));
+  assert.strictEqual(ende(6), ende(90));
+  const voll = baueTafel([mk(35, 'Bf. Schwarzenbek')], '');
+  // "Schwarzenbek" endet mit k, nicht mit Punkt: letzte Spalte vor den Minuten bleibt Teil des Buchstabens
+  assert.ok(voll.some(([c]) => c >= 90 && c <= 98));
 });
