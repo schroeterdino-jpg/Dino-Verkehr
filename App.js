@@ -7,6 +7,7 @@ import Tafel from './src/Tafel';
 import Verbindung from './src/Verbindung';
 import { holeAbfahrten, holeHaltestellen, holeVerbindungen, sucheZiele } from './src/daten';
 import { uhrzeit } from './src/verbindung';
+import { linienDerVerbindungen } from './src/transitous';
 
 const AKTUALISIEREN_ALLE_MS = 20000;
 
@@ -42,11 +43,13 @@ export default function App() {
   const [sucheFehler, setSucheFehler] = useState(false);
   const position = useRef(null);
   const gewaehlt = useRef(null);
+  const [filter, setFilter] = useState(null);
+  const filterRef = useRef(null);
 
   const laden = useCallback(async () => {
     if (!gewaehlt.current) return;
     try {
-      const daten = await holeAbfahrten(gewaehlt.current);
+      const daten = await holeAbfahrten(gewaehlt.current, new Date(), filterRef.current ? filterRef.current.linien : null);
       setErgebnis(daten);
       setStand(new Date());
       setFehler('');
@@ -114,6 +117,32 @@ export default function App() {
     }
   }
 
+  function filterSetzen(neu) {
+    filterRef.current = neu;
+    setFilter(neu);
+  }
+
+  // Die Tafel zeigt nur noch Busse zum gewählten Ziel, an der Haltestelle, an der die erste Fahrt beginnt.
+  async function aufTafelZeigen() {
+    const v = verbindungen[nummer];
+    const linien = linienDerVerbindungen(verbindungen);
+    filterSetzen({ ziel: v.ziel, linien });
+    const erste = v.schritte.find((x) => x.art === 'bus');
+    const passend = erste && haltestellen.find((h) => h.name === erste.von);
+    if (passend) gewaehlt.current = passend;
+    setSeite('start');
+    setLaedt(true);
+    await laden();
+    setLaedt(false);
+  }
+
+  async function filterLoeschen() {
+    filterSetzen(null);
+    setLaedt(true);
+    await laden();
+    setLaedt(false);
+  }
+
   async function haltestelleWaehlen(h) {
     gewaehlt.current = h;
     setLaedt(true);
@@ -173,6 +202,7 @@ export default function App() {
           {seite === 'start' ? (
             <>
               <Text style={styles.haltestelle}>{ergebnis ? ergebnis.haltestelle : 'Dino Verkehr'}</Text>
+              {filter ? <Text style={styles.filter}>Nur Busse nach {filter.ziel}</Text> : null}
               <Tafel abfahrten={abfahrten} meldung={meldung} />
               {stand ? <Text style={styles.stand}>Stand {uhrzeit(stand)} Uhr</Text> : null}
               {fehler ? <Text style={styles.fehler}>{fehler}</Text> : null}
@@ -189,6 +219,7 @@ export default function App() {
                 </Pressable>
               ))}
               {ergebnis ? <Text style={styles.stand}>Daten: Transitous (transitous.org)</Text> : null}
+              {filter ? <Knopf text="Alle Busse zeigen" onPress={filterLoeschen} laedt={laedt} /> : null}
               <Knopf text="Mein Standort" hell onPress={standortHolen} laedt={laedt} />
               <Knopf text="Ich will nach …" onPress={wohinWillIch} />
             </>
@@ -235,6 +266,7 @@ export default function App() {
                 hell
                 onPress={() => setNummer(nummer < verbindungen.length - 1 ? nummer + 1 : 0)}
               />
+              <Knopf text="Nur diese Busse auf der Tafel" onPress={aufTafelZeigen} laedt={laedt} />
               <Knopf text="Anderes Ziel" onPress={zurueck} />
             </>
           ) : null}
@@ -262,6 +294,7 @@ const styles = StyleSheet.create({
     borderColor: '#374151',
   },
   vorschlag: { backgroundColor: '#1c1f24', borderRadius: 14, padding: 18, borderWidth: 1, borderColor: '#2b3036' },
+  filter: { color: '#ffa000', fontSize: 20, fontWeight: '700' },
   gewaehlt: { borderColor: '#ffa000', borderWidth: 2 },
   vorschlagText: { color: '#ffffff', fontSize: 22, fontWeight: '600' },
   knopf: { borderRadius: 14, minHeight: 64, alignItems: 'center', justifyContent: 'center' },

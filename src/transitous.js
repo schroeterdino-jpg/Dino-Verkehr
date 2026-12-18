@@ -139,7 +139,25 @@ function verbindungenAusAntwort(antwort, zielName) {
   return ergebnis;
 }
 
+// Mit welchen Linien beginnen die Verbindungen? (nur die Linie der ersten Fahrt zählt)
+function linienDerVerbindungen(verbindungen) {
+  const linien = new Set();
+  for (const v of verbindungen || []) {
+    const erste = (v.schritte || []).find((x) => x.art === 'bus');
+    if (erste) linien.add(erste.linie);
+  }
+  return [...linien];
+}
+
+// Von den Abfahrten nur die Linien behalten, die zum Ziel führen.
+function nurLinien(abfahrten, linien) {
+  const menge = new Set(linien || []);
+  return (abfahrten || []).filter((a) => menge.has(a.linie));
+}
+
 module.exports = {
+  linienDerVerbindungen,
+  nurLinien,
   meterZwischen,
   gehMinuten,
   naheHaltestellen,

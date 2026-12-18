@@ -1,7 +1,7 @@
 // Hier holt die App Haltestellen, Abfahrten, Zielvorschläge und Verbindungen.
 // Haltestellen und Abfahrten kommen echt von Transitous (freier Fahrplan-Dienst, ohne Anmeldung).
 // Auch Zielvorschläge und Verbindungen kommen von dort.
-const { naheHaltestellen, abfahrtenAusAntwort, zieleAusAntwort, verbindungenAusAntwort } = require('./transitous');
+const { naheHaltestellen, abfahrtenAusAntwort, zieleAusAntwort, verbindungenAusAntwort, nurLinien } = require('./transitous');
 
 const BASIS = 'https://api.transitous.org/api';
 const KOPF = { 'User-Agent': 'DinoVerkehr/1.0 (privat, github.com/schroeterdino-jpg/Dino-Verkehr)' };
@@ -25,10 +25,12 @@ async function holeHaltestellen(position) {
 }
 
 // Abfahrten einer Haltestelle (aus holeHaltestellen), dazu die Zeile für unten auf der Tafel.
-async function holeAbfahrten(haltestelle, jetzt = new Date()) {
-  const antwort = await holen(`/v6/stoptimes?center=${haltestelle.lat},${haltestelle.lon}&radius=120&n=30`);
-  const abfahrten = abfahrtenAusAntwort(antwort, haltestelle.name, jetzt);
-  const meldung = abfahrten.length ? `Fussweg ${haltestelle.minuten} Min` : 'Keine Abfahrten';
+// Mit "linien" zeigt die Tafel nur noch Busse, die zu einem gewählten Ziel führen.
+async function holeAbfahrten(haltestelle, jetzt = new Date(), linien = null) {
+  const antwort = await holen(`/v6/stoptimes?center=${haltestelle.lat},${haltestelle.lon}&radius=120&n=40`);
+  let abfahrten = abfahrtenAusAntwort(antwort, haltestelle.name, jetzt);
+  if (linien) abfahrten = nurLinien(abfahrten, linien);
+  const meldung = abfahrten.length ? `Fussweg ${haltestelle.minuten} Min` : linien ? 'Kein Bus dorthin' : 'Keine Abfahrten';
   return { haltestelle: haltestelle.name, abfahrten, meldung, echt: true };
 }
 
@@ -44,7 +46,7 @@ async function sucheZiele(text, position) {
 // Die nächsten Verbindungen vom Standort zum Ziel (ein Eintrag aus sucheZiele).
 async function holeVerbindungen(position, ziel) {
   const antwort = await holen(
-    `/v6/plan?fromPlace=${position.lat},${position.lon}&toPlace=${encodeURIComponent(ziel.id)}&numItineraries=3&language=de`
+    `/v6/plan?fromPlace=${position.lat},${position.lon}&toPlace=${encodeURIComponent(ziel.id)}&numItineraries=5&language=de`
   );
   return verbindungenAusAntwort(antwort, ziel.name);
 }

@@ -161,3 +161,26 @@ test('Verbindung: nur zu Fuß und leere Antwort', () => {
   assert.strictEqual(v.dauerMin, 5);
   assert.deepStrictEqual(verbindungenAusAntwort({}, 'x'), []);
 });
+
+const { linienDerVerbindungen, nurLinien } = require('../src/transitous');
+
+test('Tafel nur mit Bussen zum Ziel: Linie der ersten Fahrt, 8522 fällt weg', () => {
+  const fahrt = (linie) => ({ art: 'bus', linie });
+  const v = (...s) => ({ schritte: s });
+  const linien = linienDerVerbindungen([
+    v({ art: 'fussweg' }, fahrt('8521')),
+    v(fahrt('8810'), { art: 'umsteigen' }, fahrt('S3')),
+    v(fahrt('8521')),
+    v({ art: 'fussweg' }),
+  ]);
+  assert.deepStrictEqual(linien, ['8521', '8810']);
+  const tafel = [
+    { linie: '8522', minuten: 19 },
+    { linie: '8521', minuten: 23 },
+    { linie: '8524', minuten: 51 },
+    { linie: '8810', minuten: 60 },
+  ];
+  assert.deepStrictEqual(nurLinien(tafel, linien).map((a) => a.linie), ['8521', '8810']);
+  assert.deepStrictEqual(nurLinien(tafel, []), []);
+  assert.deepStrictEqual(nurLinien(null, linien), []);
+});
