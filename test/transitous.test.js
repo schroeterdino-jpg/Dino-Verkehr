@@ -54,9 +54,9 @@ test('vierstellige Linie und Ziel stoßen auf der Tafel nicht zusammen', () => {
   const l = abfahrtenAusAntwort(ANTWORT, 'Bf. Schwarzenbek', JETZT);
   const punkte = baueTafel(l, 'Fussweg 3 Min');
   assert.ok(punkte.every(([c]) => c >= 0 && c < SPALTEN));
-  // zwischen Linie (Ende Spalte 24) und Ziel (ab Spalte 28) bleibt in der ersten Zeile eine Lücke
+  // zwischen Linie (Ende Spalte 24) und Ziel (ab Spalte 27) bleibt in der ersten Zeile eine Lücke
   const zeile = punkte.filter(([, r]) => r >= 2 && r <= 8).map(([c]) => c);
-  assert.ok(!zeile.some((c) => c > 24 && c < 28));
+  assert.ok(!zeile.some((c) => c > 23 && c < 27));
 });
 
 test('Ziele: gleiche Schnittstelle in allen Zeilen, Schwarzenbek passt ganz', () => {
@@ -183,4 +183,26 @@ test('Tafel nur mit Bussen zum Ziel: Linie der ersten Fahrt, 8522 fällt weg', (
   assert.deepStrictEqual(nurLinien(tafel, linien).map((a) => a.linie), ['8521', '8810']);
   assert.deepStrictEqual(nurLinien(tafel, []), []);
   assert.deepStrictEqual(nurLinien(null, linien), []);
+});
+
+test('Schwarzenbek passt ganz auf die Tafel und das c ist nicht wie ein o', () => {
+  const { breite, GLYPHEN } = require('../src/punktschrift');
+  const { zielKurz } = require('../src/tafel');
+  const ende = (m) => baueTafel([{ linie: '8524', ziel: 'Bf. Schwarzenbek', minuten: m, uhrzeit: '17:59' }], '');
+  for (const m of [6, 35, 59]) {
+    const punkte = ende(m);
+    // Das Ziel endet mit "k", nicht mit einem Punkt: es gibt keinen einzelnen Punkt am Zeilenende vor den Minuten.
+    const nurZiel = punkte.filter(([c, r]) => r >= 2 && r <= 8 && c >= 27 && c < 100);
+    assert.ok(Math.max(...nurZiel.map(([c]) => c)) >= 90, 'Ziel zu kurz');
+  }
+  assert.ok(breite(zielKurz('Bf. Schwarzenbek')) <= 71);
+  // Jeder Punkt von "Schwarzenbek" ist wirklich auf der Tafel, bei allen Minutenzahlen.
+  const { punkte: punkteVon } = require('../src/punktschrift');
+  const soll = punkteVon('Schwarzenbek', 27, 2).map((p) => p.join(','));
+  for (const m of [0, 6, 35, 59, 90]) {
+    const t = new Set(ende(m).map((p) => p.join(',')));
+    assert.deepStrictEqual(soll.filter((x) => !t.has(x)), [], 'Punkte fehlen bei ' + m + ' Min');
+  }
+  const rechtsOffen = (g) => g.zeilen.filter((z) => z[4] === '#').length;
+  assert.ok(rechtsOffen(GLYPHEN.o) - rechtsOffen(GLYPHEN.c) >= 3, 'c muss rechts deutlich offen sein');
 });
