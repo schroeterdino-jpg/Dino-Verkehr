@@ -5,7 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import Tafel from './src/Tafel';
 import Verbindung from './src/Verbindung';
-import { holeAbfahrten, holeVerbindungen, sucheZiele } from './src/daten';
+import { holeAbfahrten, holeHaltestellen, holeVerbindungen, sucheZiele } from './src/daten';
 import { uhrzeit } from './src/verbindung';
 
 const AKTUALISIEREN_ALLE_MS = 20000;
@@ -38,11 +38,14 @@ export default function App() {
   const [verbindungen, setVerbindungen] = useState([]);
   const [nummer, setNummer] = useState(0);
   const [jetzt, setJetzt] = useState(new Date());
+  const [haltestellen, setHaltestellen] = useState([]);
   const position = useRef(null);
+  const gewaehlt = useRef(null);
 
   const laden = useCallback(async () => {
+    if (!gewaehlt.current) return;
     try {
-      const daten = await holeAbfahrten(position.current);
+      const daten = await holeAbfahrten(gewaehlt.current);
       setErgebnis(daten);
       setStand(new Date());
       setFehler('');
@@ -63,6 +66,13 @@ export default function App() {
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       position.current = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      const liste = await holeHaltestellen(position.current);
+      setHaltestellen(liste);
+      if (liste.length === 0) {
+        setFehler('In deiner Nähe wurde keine Haltestelle gefunden.');
+        return false;
+      }
+      gewaehlt.current = liste[0];
       await laden();
       return true;
     } catch (e) {
@@ -103,6 +113,13 @@ export default function App() {
     }
   }
 
+  async function haltestelleWaehlen(h) {
+    gewaehlt.current = h;
+    setLaedt(true);
+    await laden();
+    setLaedt(false);
+  }
+
   function zurueck() {
     setFehler('');
     if (seite === 'verbindung') setSeite('ziel');
@@ -110,10 +127,10 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!ergebnis) return undefined;
+    if (!ergebnis || seite !== 'start') return undefined;
     const t = setInterval(laden, AKTUALISIEREN_ALLE_MS);
     return () => clearInterval(t);
-  }, [ergebnis !== null, laden]);
+  }, [ergebnis !== null, seite, laden]);
 
   useEffect(() => {
     let aktuell = true;
@@ -151,6 +168,19 @@ export default function App() {
               <Tafel abfahrten={abfahrten} meldung={meldung} />
               {stand ? <Text style={styles.stand}>Stand {uhrzeit(stand)} Uhr</Text> : null}
               {fehler ? <Text style={styles.fehler}>{fehler}</Text> : null}
+              {haltestellen.length > 0 ? <Text style={styles.hinweis}>Haltestellen in deiner Nähe:</Text> : null}
+              {haltestellen.map((h) => (
+                <Pressable
+                  key={h.name}
+                  style={[styles.vorschlag, ergebnis && ergebnis.haltestelle === h.name ? styles.gewaehlt : null]}
+                  onPress={() => haltestelleWaehlen(h)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.vorschlagText}>{h.name}</Text>
+                  <Text style={styles.hinweis}>{h.minuten} Min zu Fuß ({h.meter} m)</Text>
+                </Pressable>
+              ))}
+              {ergebnis ? <Text style={styles.stand}>Daten: Transitous (transitous.org)</Text> : null}
               <Knopf text="Mein Standort" hell onPress={standortHolen} laedt={laedt} />
               <Knopf text="Ich will nach …" onPress={wohinWillIch} />
             </>
@@ -220,6 +250,7 @@ const styles = StyleSheet.create({
     borderColor: '#374151',
   },
   vorschlag: { backgroundColor: '#1c1f24', borderRadius: 14, padding: 18, borderWidth: 1, borderColor: '#2b3036' },
+  gewaehlt: { borderColor: '#ffa000', borderWidth: 2 },
   vorschlagText: { color: '#ffffff', fontSize: 22, fontWeight: '600' },
   knopf: { borderRadius: 14, minHeight: 64, alignItems: 'center', justifyContent: 'center' },
   knopfHell: { backgroundColor: '#ffa000' },
