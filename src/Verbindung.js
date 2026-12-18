@@ -9,10 +9,21 @@ export default function Verbindung({ verbindung, jetzt }) {
     <View style={styles.alles}>
       <Text style={styles.kurz}>{kurzText(verbindung)}</Text>
       {verbindung.schritte.map((s, i) => {
+        if (s.art === 'fussweg') {
+          return (
+            <View key={i} style={styles.fuss}>
+              <Text style={styles.fussText}>
+                {s.zumZiel ? 'Zu Fuß zum Ziel' : 'Zu Fuß zur Haltestelle'}{' '}
+                <Text style={styles.fett}>{s.nach}</Text>: {s.minuten} Min ({s.meter} m)
+              </Text>
+              {!s.zumZiel ? <Text style={styles.fussText}>Losgehen um {uhrzeit(s.ab)} Uhr</Text> : null}
+            </View>
+          );
+        }
         if (s.art === 'umsteigen') {
           return (
             <Text key={i} style={styles.umsteigen}>
-              Dort umsteigen, du hast {s.minuten} Min Zeit
+              Umsteigen, du hast {s.minuten} Min Zeit (mit Fußweg)
             </Text>
           );
         }
@@ -56,5 +67,7 @@ const styles = StyleSheet.create({
   richtung: { color: '#ffffff', fontSize: 19, fontWeight: '600', flex: 1 },
   zeile: { color: '#d1d5db', fontSize: 17, lineHeight: 24 },
   fett: { color: '#ffffff', fontWeight: '700' },
+  fuss: { backgroundColor: '#15181c', borderRadius: 14, padding: 14, gap: 4, borderWidth: 1, borderColor: '#2b3036' },
+  fussText: { color: '#d1d5db', fontSize: 17, lineHeight: 24 },
   umsteigen: { color: '#9ca3af', fontSize: 17, textAlign: 'center' },
 });

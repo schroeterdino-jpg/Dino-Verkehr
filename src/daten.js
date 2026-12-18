@@ -1,8 +1,7 @@
 // Hier holt die App Haltestellen, Abfahrten, Zielvorschläge und Verbindungen.
 // Haltestellen und Abfahrten kommen echt von Transitous (freier Fahrplan-Dienst, ohne Anmeldung).
-// Zielvorschläge und Verbindungen sind noch Beispieldaten (kommen im nächsten Schritt).
-const { demoZiele, demoVerbindungen } = require('./demo');
-const { naheHaltestellen, abfahrtenAusAntwort } = require('./transitous');
+// Auch Zielvorschläge und Verbindungen kommen von dort.
+const { naheHaltestellen, abfahrtenAusAntwort, zieleAusAntwort, verbindungenAusAntwort } = require('./transitous');
 
 const BASIS = 'https://api.transitous.org/api';
 const KOPF = { 'User-Agent': 'DinoVerkehr/1.0 (privat, github.com/schroeterdino-jpg/Dino-Verkehr)' };
@@ -33,12 +32,21 @@ async function holeAbfahrten(haltestelle, jetzt = new Date()) {
   return { haltestelle: haltestelle.name, abfahrten, meldung, echt: true };
 }
 
-async function sucheZiele(text) {
-  return demoZiele(text);
+// Zielvorschläge zu dem, was getippt oder gesprochen wurde. Gibt Haltestellen mit Namen, Kennung und Ort.
+async function sucheZiele(text, position) {
+  const t = String(text || '').trim();
+  if (t.length < 2) return [];
+  const bias = position ? `&place=${position.lat},${position.lon}` : '';
+  const liste = await holen(`/v1/geocode?text=${encodeURIComponent(t)}&type=STOP&language=de${bias}`);
+  return zieleAusAntwort(liste, position);
 }
 
-async function holeVerbindungen(position, ziel, jetzt = new Date()) {
-  return demoVerbindungen(ziel, jetzt);
+// Die nächsten Verbindungen vom Standort zum Ziel (ein Eintrag aus sucheZiele).
+async function holeVerbindungen(position, ziel) {
+  const antwort = await holen(
+    `/v6/plan?fromPlace=${position.lat},${position.lon}&toPlace=${encodeURIComponent(ziel.id)}&numItineraries=3&language=de`
+  );
+  return verbindungenAusAntwort(antwort, ziel.name);
 }
 
 module.exports = { holeHaltestellen, holeAbfahrten, sucheZiele, holeVerbindungen };

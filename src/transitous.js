@@ -59,4 +59,91 @@ function abfahrtenAusAntwort(antwort, haltestelle, jetzt = new Date()) {
   return liste;
 }
 
-module.exports = { meterZwischen, gehMinuten, naheHaltestellen, abfahrtenAusAntwort };
+// Zielvorschläge aus der Suche: nur Haltestellen in Deutschland, Treffer in der Nähe (80 km) zuerst.
+function zieleAusAntwort(liste, position, maximal = 6) {
+  const gesehen = new Set();
+  const nah = [];
+  const fern = [];
+  for (const x of liste || []) {
+    if (x.type !== 'STOP' || x.country !== 'DE' || !x.name || !x.id) continue;
+    const gebiete = x.areas || [];
+    const ort = (gebiete.filter((a) => a.adminLevel >= 8).pop() || {}).name || '';
+    const schluessel = x.name + '|' + ort;
+    if (gesehen.has(schluessel)) continue;
+    gesehen.add(schluessel);
+    const eintrag = { name: x.name, id: x.id, ort };
+    const nahe = position && typeof x.lat === 'number' && meterZwischen(position, x) < 80000;
+    (nahe ? nah : fern).push(eintrag);
+  }
+  return nah.concat(fern).slice(0, maximal);
+}
+
+function leistungsName(l) {
+  return String(l.routeShortName || l.displayName || '?');
+}
+
+// Verbindungen aus der Antwort der Reiseplanung: Fußweg, Bus oder Bahn, Umstiege, Ankunft.
+function verbindungenAusAntwort(antwort, zielName) {
+  const ergebnis = [];
+  for (const reise of (antwort && antwort.itineraries) || []) {
+    const beine = reise.legs || [];
+    const schritte = [];
+    const fahrten = [];
+    beine.forEach((l, i) => {
+      if (l.mode === 'WALK') {
+        const minuten = Math.round((l.duration || 0) / 60);
+        if (minuten < 1) return;
+        const erster = i === 0;
+        const letzter = i === beine.length - 1;
+        // Wege zwischen zwei Fahrten gehören zum Umsteigen und stehen nicht einzeln da.
+        if (!erster && !letzter) return;
+        schritte.push({
+          art: 'fussweg',
+          minuten,
+          meter: Math.round(l.distance || 0),
+          nach: letzter && !erster ? zielName : (l.to && l.to.name) || '',
+          ab: new Date(l.startTime),
+          zumZiel: letzter && !erster,
+        });
+        return;
+      }
+      const fahrt = {
+        art: 'bus',
+        linie: leistungsName(l),
+        richtung: l.headsign || '',
+        von: (l.from && l.from.name) || '',
+        nach: (l.to && l.to.name) || '',
+        ab: new Date((l.from && l.from.departure) || l.startTime),
+        an: new Date((l.to && l.to.arrival) || l.endTime),
+        live: l.realTime === true,
+      };
+      if (fahrten.length > 0) {
+        const vorher = fahrten[fahrten.length - 1];
+        schritte.push({ art: 'umsteigen', minuten: Math.max(0, Math.round((fahrt.ab - vorher.an) / 60000)) });
+      }
+      fahrten.push(fahrt);
+      schritte.push(fahrt);
+    });
+    const start = new Date(reise.startTime);
+    const ende = new Date(reise.endTime);
+    ergebnis.push({
+      ziel: zielName,
+      schritte,
+      ab: fahrten.length ? fahrten[0].ab : start,
+      an: ende,
+      dauerMin: Math.round((ende - start) / 60000),
+      umstiege: Math.max(0, fahrten.length - 1),
+      echt: true,
+    });
+  }
+  return ergebnis;
+}
+
+module.exports = {
+  meterZwischen,
+  gehMinuten,
+  naheHaltestellen,
+  abfahrtenAusAntwort,
+  zieleAusAntwort,
+  verbindungenAusAntwort,
+};

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { breite, passend, punkte, GLYPHEN } = require('../src/punktschrift');
 const { baueTafel, minutenText, SPALTEN, ZEILEN, ZIEL_SPALTE } = require('../src/tafel');
-const { demoAbfahrten } = require('../src/demo');
+const { inMinuten, umstiegText, kurzText } = require('../src/verbindung');
 
 test('Jeder Buchstabe hat 5 Punkte Breite und höchstens 9 Zeilen', () => {
   for (const [z, g] of Object.entries(GLYPHEN)) {
@@ -68,63 +68,6 @@ test('Ziel und Minuten überlappen nie (Abstand mindestens 6 Spalten)', () => {
       assert.ok(ersteMinutenSpalte - letzteZielSpalte > 5, `${ziel} / ${minuten}: zu nah`);
     }
   }
-});
-
-test('Beispieldaten: höchstens 4 Abfahrten, nach Minuten sortiert, Minuten nie negativ', () => {
-  const d = demoAbfahrten(new Date(2026, 11, 18, 14, 25, 30));
-  assert.ok(d.abfahrten.length <= 4 && d.abfahrten.length > 0);
-  for (let i = 0; i < d.abfahrten.length; i++) {
-    assert.ok(d.abfahrten[i].minuten >= 0);
-    if (i > 0) assert.ok(d.abfahrten[i].minuten >= d.abfahrten[i - 1].minuten);
-  }
-  assert.strictEqual(d.echt, false);
-});
-
-test('Beispieldaten zählen mit der Zeit herunter', () => {
-  const a = demoAbfahrten(new Date(2026, 11, 18, 14, 25, 0));
-  const b = demoAbfahrten(new Date(2026, 11, 18, 14, 26, 0));
-  const naechste808a = a.abfahrten.find((x) => x.linie === '808').minuten;
-  const naechste808b = b.abfahrten.find((x) => x.linie === '808').minuten;
-  assert.strictEqual(naechste808a - 1, naechste808b);
-});
-
-const { demoZiele, demoVerbindungen } = require('../src/demo');
-const { kurzText, inMinuten, umstiegText } = require('../src/verbindung');
-
-test('Zielvorschläge: Teil des Namens genügt, Groß und Klein egal', () => {
-  assert.deepStrictEqual(demoZiele('harb'), ['Harburg Bf', 'Harburg Rathaus']);
-  assert.deepStrictEqual(demoZiele('HBF'), ['Hamburg Hbf']);
-  assert.deepStrictEqual(demoZiele('  '), []);
-  assert.deepStrictEqual(demoZiele('xyz'), []);
-});
-
-test('Verbindung nach Harburg: ein Bus, fährt nicht in der Vergangenheit ab', () => {
-  const jetzt = new Date(2026, 11, 18, 14, 49, 0);
-  const liste = demoVerbindungen('Harburg Bf', jetzt);
-  assert.strictEqual(liste.length, 3);
-  for (const v of liste) {
-    assert.strictEqual(v.umstiege, 0);
-    assert.ok(v.ab >= jetzt);
-    assert.ok(v.an > v.ab);
-  }
-  assert.ok(liste[1].ab > liste[0].ab && liste[2].ab > liste[1].ab);
-  assert.strictEqual(liste[0].schritte[0].linie, '142');
-});
-
-test('Verbindung nach Hamburg Hbf: Umstieg mit genug Zeit', () => {
-  const jetzt = new Date(2026, 11, 18, 14, 49, 0);
-  const liste = demoVerbindungen('Hamburg Hbf', jetzt);
-  for (const v of liste) {
-    assert.strictEqual(v.umstiege, 1);
-    const busse = v.schritte.filter((s) => s.art === 'bus');
-    assert.ok(busse[1].ab - busse[0].an >= 3 * 60000, 'Umsteigezeit zu kurz');
-    assert.strictEqual(v.schritte[1].art, 'umsteigen');
-    assert.strictEqual(v.an.getTime(), busse[1].an.getTime());
-  }
-});
-
-test('Unbekanntes Ziel gibt keine Verbindung', () => {
-  assert.deepStrictEqual(demoVerbindungen('Nirgendwo', new Date()), []);
 });
 
 test('Texte zur Verbindung', () => {

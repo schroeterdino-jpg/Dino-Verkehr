@@ -76,3 +76,88 @@ test('Ziele: gleiche Schnittstelle in allen Zeilen, Schwarzenbek passt ganz', ()
   // "Schwarzenbek" endet mit k, nicht mit Punkt: letzte Spalte vor den Minuten bleibt Teil des Buchstabens
   assert.ok(voll.some(([c]) => c >= 90 && c <= 98));
 });
+
+const { zieleAusAntwort, verbindungenAusAntwort } = require('../src/transitous');
+const { kurzText } = require('../src/verbindung');
+
+test('Zielvorschläge: nur Haltestellen in Deutschland, Nähe zuerst, keine Doppelten', () => {
+  const stop = (name, id, lat, lon, land, ort) => ({ type: 'STOP', name, id, lat, lon, country: land, areas: [{ name: ort, adminLevel: 8 }] });
+  const liste = [
+    stop('Schwarzenburg, Bahnhof', 'ch1', 46.8, 7.3, 'CH', 'Schwarzenburg'),
+    stop('Schwarzenberg (Erzg), Bahnhof', 'de1', 50.5, 12.7, 'DE', 'Schwarzenberg'),
+    stop('Bf. Schwarzenbek', 'de2', 53.5037, 10.484, 'DE', 'Schwarzenbek'),
+    stop('Bf. Schwarzenbek', 'de3', 53.5037, 10.484, 'DE', 'Schwarzenbek'),
+    { type: 'ADDRESS', name: 'Am Bahnhof', id: '', country: 'DE' },
+  ];
+  const z = zieleAusAntwort(liste, POS);
+  assert.deepStrictEqual(z.map((x) => x.id), ['de2', 'de1']);
+  assert.strictEqual(z[0].ort, 'Schwarzenbek');
+  assert.deepStrictEqual(zieleAusAntwort(null, POS), []);
+});
+
+function bein(mode, von, nach, ab, an, extra = {}) {
+  return {
+    mode,
+    from: { name: von, departure: ab },
+    to: { name: nach, arrival: an },
+    startTime: ab,
+    endTime: an,
+    duration: (new Date(an) - new Date(ab)) / 1000,
+    ...extra,
+  };
+}
+
+const REISE = {
+  itineraries: [
+    {
+      startTime: '2026-12-18T16:11:00Z',
+      endTime: '2026-12-18T17:04:00Z',
+      legs: [
+        bein('WALK', 'START', 'Schwarzenbek', '2026-12-18T16:11:00Z', '2026-12-18T16:16:00Z', { distance: 295 }),
+        bein('REGIONAL_RAIL', 'Schwarzenbek', 'Hamburg Hbf', '2026-12-18T16:16:00Z', '2026-12-18T16:38:00Z', {
+          routeShortName: 'RE1',
+          headsign: 'Hamburg Hbf',
+          realTime: true,
+        }),
+        bein('WALK', 'Hamburg Hbf', 'Hamburg Hbf', '2026-12-18T16:38:00Z', '2026-12-18T16:43:00Z', { distance: 191 }),
+        bein('SUBURBAN', 'Hamburg Hbf', 'Harburg', '2026-12-18T16:46:00Z', '2026-12-18T17:01:00Z', {
+          routeShortName: 'S3',
+          headsign: 'Neugraben',
+        }),
+        bein('WALK', 'Harburg', 'Hamburg-Harburg', '2026-12-18T17:01:00Z', '2026-12-18T17:04:00Z', { distance: 175 }),
+      ],
+    },
+  ],
+};
+
+test('Verbindung: Fußweg, Fahrt, Umsteigen mit Zeit, Fußweg zum Ziel', () => {
+  const [v] = verbindungenAusAntwort(REISE, 'Hamburg-Harburg');
+  assert.deepStrictEqual(v.schritte.map((s) => s.art), ['fussweg', 'bus', 'umsteigen', 'bus', 'fussweg']);
+  assert.strictEqual(v.schritte[0].minuten, 5);
+  assert.strictEqual(v.schritte[0].nach, 'Schwarzenbek');
+  assert.strictEqual(v.schritte[1].linie, 'RE1');
+  assert.strictEqual(v.schritte[1].live, true);
+  assert.strictEqual(v.schritte[2].minuten, 8);
+  assert.strictEqual(v.schritte[4].zumZiel, true);
+  assert.strictEqual(v.schritte[4].nach, 'Hamburg-Harburg');
+  assert.strictEqual(v.umstiege, 1);
+  assert.strictEqual(v.dauerMin, 53);
+  assert.strictEqual(v.ab.getTime(), new Date('2026-12-18T16:16:00Z').getTime());
+  assert.ok(kurzText(v).includes('53 Min') && kurzText(v).includes('1 Umstieg'));
+});
+
+test('Verbindung: nur zu Fuß und leere Antwort', () => {
+  const nurGehen = {
+    itineraries: [
+      {
+        startTime: '2026-12-18T16:11:00Z',
+        endTime: '2026-12-18T16:16:00Z',
+        legs: [bein('WALK', 'START', 'Ziel', '2026-12-18T16:11:00Z', '2026-12-18T16:16:00Z', { distance: 300 })],
+      },
+    ],
+  };
+  const [v] = verbindungenAusAntwort(nurGehen, 'Ziel');
+  assert.strictEqual(v.umstiege, 0);
+  assert.strictEqual(v.dauerMin, 5);
+  assert.deepStrictEqual(verbindungenAusAntwort({}, 'x'), []);
+});

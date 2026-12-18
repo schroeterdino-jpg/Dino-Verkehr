@@ -39,6 +39,7 @@ export default function App() {
   const [nummer, setNummer] = useState(0);
   const [jetzt, setJetzt] = useState(new Date());
   const [haltestellen, setHaltestellen] = useState([]);
+  const [sucheFehler, setSucheFehler] = useState(false);
   const position = useRef(null);
   const gewaehlt = useRef(null);
 
@@ -135,9 +136,16 @@ export default function App() {
   useEffect(() => {
     let aktuell = true;
     const t = setTimeout(async () => {
-      const liste = await sucheZiele(eingabe);
-      if (aktuell) setVorschlaege(liste);
-    }, 150);
+      try {
+        const liste = await sucheZiele(eingabe, position.current);
+        if (aktuell) {
+          setVorschlaege(liste);
+          setSucheFehler(false);
+        }
+      } catch (e) {
+        if (aktuell) setSucheFehler(true);
+      }
+    }, 350);
     return () => {
       aktuell = false;
       clearTimeout(t);
@@ -200,11 +208,14 @@ export default function App() {
               />
               <Text style={styles.hinweis}>Tippen, oder auf der Tastatur das Mikrofon drücken und das Ziel sagen.</Text>
               {vorschlaege.map((z) => (
-                <Pressable key={z} style={styles.vorschlag} onPress={() => zielWaehlen(z)} accessibilityRole="button">
-                  <Text style={styles.vorschlagText}>{z}</Text>
+                <Pressable key={z.id} style={styles.vorschlag} onPress={() => zielWaehlen(z)} accessibilityRole="button">
+                  <Text style={styles.vorschlagText}>{z.name}</Text>
+                  {z.ort ? <Text style={styles.hinweis}>{z.ort}</Text> : null}
                 </Pressable>
               ))}
-              {eingabe.trim().length > 0 && vorschlaege.length === 0 ? (
+              {sucheFehler ? (
+                <Text style={styles.fehler}>Die Suche geht gerade nicht. Ist das Internet an?</Text>
+              ) : eingabe.trim().length >= 2 && vorschlaege.length === 0 ? (
                 <Text style={styles.hinweis}>Dazu wurde kein Ziel gefunden.</Text>
               ) : null}
               {laedt ? <ActivityIndicator color="#ffa000" /> : null}
@@ -218,6 +229,7 @@ export default function App() {
               <Text style={styles.haltestelle}>Nach {verbindungen[nummer].ziel}</Text>
               <Verbindung verbindung={verbindungen[nummer]} jetzt={jetzt} />
               {!verbindungen[nummer].echt ? <Text style={styles.stand}>Beispieldaten</Text> : null}
+              <Text style={styles.stand}>Daten: Transitous (transitous.org)</Text>
               <Knopf
                 text={nummer < verbindungen.length - 1 ? 'Spätere Verbindung' : 'Zurück zur ersten'}
                 hell
