@@ -1,3 +1,5 @@
+const { decodePolyline } = require('./karte');
+
 // Aufbereitung der Antworten von Transitous (freier Fahrplan-Dienst). Reine Logik ohne Netz, damit sie sich testen lässt.
 
 function bogen(grad) {
@@ -104,6 +106,7 @@ function verbindungenAusAntwort(antwort, zielName) {
           nach: letzter && !erster ? zielName : (l.to && l.to.name) || '',
           ab: new Date(l.startTime),
           zumZiel: letzter && !erster,
+          weg: l.legGeometry && l.legGeometry.points ? decodePolyline(l.legGeometry.points, Number(l.legGeometry.precision) || 6) : [],
         });
         return;
       }
@@ -116,6 +119,13 @@ function verbindungenAusAntwort(antwort, zielName) {
         ab: new Date((l.from && l.from.departure) || l.startTime),
         an: new Date((l.to && l.to.arrival) || l.endTime),
         live: l.realTime === true,
+        tripId: l.tripId || '',
+        vonId: (l.from && l.from.stopId) || '',
+        vonLat: l.from && l.from.lat,
+        vonLon: l.from && l.from.lon,
+        nachId: (l.to && l.to.stopId) || '',
+        nachLat: l.to && l.to.lat,
+        nachLon: l.to && l.to.lon,
       };
       if (fahrten.length > 0) {
         const vorher = fahrten[fahrten.length - 1];

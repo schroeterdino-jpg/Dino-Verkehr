@@ -5,6 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import Tafel from './src/Tafel';
 import Verbindung from './src/Verbindung';
+import Karte from './src/Karte';
 import { holeAbfahrten, holeHaltestellen, holeVerbindungen, sucheZiele } from './src/daten';
 import { uhrzeit } from './src/verbindung';
 import { linienDerVerbindungen } from './src/transitous';
@@ -152,7 +153,8 @@ export default function App() {
 
   function zurueck() {
     setFehler('');
-    if (seite === 'verbindung') setSeite('ziel');
+    if (seite === 'karte') setSeite('verbindung');
+    else if (seite === 'verbindung') setSeite('ziel');
     else if (seite === 'ziel') setSeite('start');
   }
 
@@ -193,6 +195,17 @@ export default function App() {
   const abfahrten = ergebnis ? ergebnis.abfahrten : [];
   const meldung = ergebnis ? ergebnis.meldung : 'Standort drücken';
   const echt = ergebnis ? ergebnis.echt : false;
+
+  if (seite === 'karte' && verbindungen.length > 0) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView style={styles.seite}>
+          <StatusBar style="light" />
+          <Karte verbindung={verbindungen[nummer]} position={position.current} onZurueck={zurueck} />
+        </SafeAreaView>
+      </SafeAreaProvider>
+    );
+  }
 
   return (
     <SafeAreaProvider>
@@ -266,6 +279,9 @@ export default function App() {
                 hell
                 onPress={() => setNummer(nummer < verbindungen.length - 1 ? nummer + 1 : 0)}
               />
+              {verbindungen[nummer].schritte.some((x) => x.art === 'bus') ? (
+                <Knopf text="Karte zeigen" hell onPress={() => setSeite('karte')} />
+              ) : null}
               <Knopf text="Nur diese Busse auf der Tafel" onPress={aufTafelZeigen} laedt={laedt} />
               <Knopf text="Anderes Ziel" onPress={zurueck} />
             </>

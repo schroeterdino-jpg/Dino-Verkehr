@@ -1,6 +1,7 @@
 // Hier holt die App Haltestellen, Abfahrten, Zielvorschläge und Verbindungen.
 // Haltestellen und Abfahrten kommen echt von Transitous (freier Fahrplan-Dienst, ohne Anmeldung).
 // Auch Zielvorschläge und Verbindungen kommen von dort.
+const { fahrtAusAntwort } = require('./karte');
 const { naheHaltestellen, abfahrtenAusAntwort, zieleAusAntwort, verbindungenAusAntwort, nurLinien } = require('./transitous');
 
 const BASIS = 'https://api.transitous.org/api';
@@ -51,4 +52,10 @@ async function holeVerbindungen(position, ziel) {
   return verbindungenAusAntwort(antwort, ziel.name);
 }
 
-module.exports = { holeHaltestellen, holeAbfahrten, sucheZiele, holeVerbindungen };
+// Die ganze Fahrt eines Busses (Strecke, Halte, Zeiten mit Verspätung) für die Karte.
+async function holeFahrt(tripId) {
+  const antwort = await holen(`/v5/trip?tripId=${encodeURIComponent(tripId)}`);
+  return fahrtAusAntwort(antwort);
+}
+
+module.exports = { holeFahrt, holeHaltestellen, holeAbfahrten, sucheZiele, holeVerbindungen };
