@@ -1,22 +1,43 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import Tafel from './src/Tafel';
-import { holeAbfahrten } from './src/daten';
+import Verbindung from './src/Verbindung';
+import { holeAbfahrten, holeVerbindungen, sucheZiele } from './src/daten';
+import { uhrzeit } from './src/verbindung';
 
 const AKTUALISIEREN_ALLE_MS = 20000;
 
-function uhrzeit(zeit) {
-  return String(zeit.getHours()).padStart(2, '0') + ':' + String(zeit.getMinutes()).padStart(2, '0');
+function Knopf({ text, onPress, hell, laedt }) {
+  return (
+    <Pressable
+      style={[styles.knopf, hell ? styles.knopfHell : styles.knopfDunkel]}
+      onPress={onPress}
+      disabled={laedt}
+      accessibilityRole="button"
+    >
+      {laedt ? (
+        <ActivityIndicator color={hell ? '#111111' : '#ffa000'} />
+      ) : (
+        <Text style={[styles.knopfText, hell ? styles.textDunkel : styles.textOrange]}>{text}</Text>
+      )}
+    </Pressable>
+  );
 }
 
 export default function App() {
+  const [seite, setSeite] = useState('start');
   const [ergebnis, setErgebnis] = useState(null);
   const [stand, setStand] = useState(null);
   const [laedt, setLaedt] = useState(false);
   const [fehler, setFehler] = useState('');
+  const [eingabe, setEingabe] = useState('');
+  const [vorschlaege, setVorschlaege] = useState([]);
+  const [verbindungen, setVerbindungen] = useState([]);
+  const [nummer, setNummer] = useState(0);
+  const [jetzt, setJetzt] = useState(new Date());
   const position = useRef(null);
 
   const laden = useCallback(async () => {
@@ -30,6 +51,7 @@ export default function App() {
     }
   }, []);
 
+  // Holt den Standort. Gibt true zurück, wenn er da ist.
   async function standortHolen() {
     setLaedt(true);
     setFehler('');
@@ -37,16 +59,54 @@ export default function App() {
       const erlaubnis = await Location.requestForegroundPermissionsAsync();
       if (!erlaubnis.granted) {
         setFehler('Ohne Standort findet die App die Haltestelle nicht. Bitte den Standort in den Einstellungen erlauben.');
-        return;
+        return false;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       position.current = { lat: pos.coords.latitude, lon: pos.coords.longitude };
       await laden();
+      return true;
     } catch (e) {
       setFehler('Der Standort konnte nicht bestimmt werden. Ist der Standort am Handy eingeschaltet?');
+      return false;
     } finally {
       setLaedt(false);
     }
+  }
+
+  async function wohinWillIch() {
+    if (!position.current) {
+      const ok = await standortHolen();
+      if (!ok) return;
+    }
+    setEingabe('');
+    setVorschlaege([]);
+    setSeite('ziel');
+  }
+
+  async function zielWaehlen(ziel) {
+    setLaedt(true);
+    setFehler('');
+    try {
+      const liste = await holeVerbindungen(position.current, ziel);
+      if (liste.length === 0) {
+        setFehler('Zu diesem Ziel wurde keine Verbindung gefunden.');
+        return;
+      }
+      setVerbindungen(liste);
+      setNummer(0);
+      setJetzt(new Date());
+      setSeite('verbindung');
+    } catch (e) {
+      setFehler('Die Verbindung konnte gerade nicht geladen werden. Bitte nochmal versuchen.');
+    } finally {
+      setLaedt(false);
+    }
+  }
+
+  function zurueck() {
+    setFehler('');
+    if (seite === 'verbindung') setSeite('ziel');
+    else if (seite === 'ziel') setSeite('start');
   }
 
   useEffect(() => {
@@ -55,21 +115,87 @@ export default function App() {
     return () => clearInterval(t);
   }, [ergebnis !== null, laden]);
 
+  useEffect(() => {
+    let aktuell = true;
+    const t = setTimeout(async () => {
+      const liste = await sucheZiele(eingabe);
+      if (aktuell) setVorschlaege(liste);
+    }, 150);
+    return () => {
+      aktuell = false;
+      clearTimeout(t);
+    };
+  }, [eingabe]);
+
+  useEffect(() => {
+    const h = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (seite === 'start') return false;
+      zurueck();
+      return true;
+    });
+    return () => h.remove();
+  }, [seite]);
+
   const abfahrten = ergebnis ? ergebnis.abfahrten : [];
   const meldung = ergebnis ? ergebnis.meldung : 'Standort drücken';
+  const echt = ergebnis ? ergebnis.echt : false;
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.seite}>
         <StatusBar style="light" />
-        <ScrollView contentContainerStyle={styles.inhalt}>
-          <Text style={styles.haltestelle}>{ergebnis ? ergebnis.haltestelle : 'Dino Verkehr'}</Text>
-          <Tafel abfahrten={abfahrten} meldung={meldung} />
-          {stand ? <Text style={styles.stand}>Stand {uhrzeit(stand)} Uhr</Text> : null}
-          {fehler ? <Text style={styles.fehler}>{fehler}</Text> : null}
-          <Pressable style={styles.knopf} onPress={standortHolen} disabled={laedt} accessibilityRole="button">
-            {laedt ? <ActivityIndicator color="#111111" /> : <Text style={styles.knopfText}>Mein Standort</Text>}
-          </Pressable>
+        <ScrollView contentContainerStyle={styles.inhalt} keyboardShouldPersistTaps="handled">
+          {seite === 'start' ? (
+            <>
+              <Text style={styles.haltestelle}>{ergebnis ? ergebnis.haltestelle : 'Dino Verkehr'}</Text>
+              <Tafel abfahrten={abfahrten} meldung={meldung} />
+              {stand ? <Text style={styles.stand}>Stand {uhrzeit(stand)} Uhr</Text> : null}
+              {fehler ? <Text style={styles.fehler}>{fehler}</Text> : null}
+              <Knopf text="Mein Standort" hell onPress={standortHolen} laedt={laedt} />
+              <Knopf text="Ich will nach …" onPress={wohinWillIch} />
+            </>
+          ) : null}
+
+          {seite === 'ziel' ? (
+            <>
+              <Text style={styles.haltestelle}>Wohin willst du?</Text>
+              <TextInput
+                style={styles.eingabe}
+                value={eingabe}
+                onChangeText={setEingabe}
+                placeholder="z. B. Harburg"
+                placeholderTextColor="#6b7280"
+                autoFocus
+                autoCorrect={false}
+              />
+              <Text style={styles.hinweis}>Tippen, oder auf der Tastatur das Mikrofon drücken und das Ziel sagen.</Text>
+              {vorschlaege.map((z) => (
+                <Pressable key={z} style={styles.vorschlag} onPress={() => zielWaehlen(z)} accessibilityRole="button">
+                  <Text style={styles.vorschlagText}>{z}</Text>
+                </Pressable>
+              ))}
+              {eingabe.trim().length > 0 && vorschlaege.length === 0 ? (
+                <Text style={styles.hinweis}>Dazu wurde kein Ziel gefunden.</Text>
+              ) : null}
+              {laedt ? <ActivityIndicator color="#ffa000" /> : null}
+              {fehler ? <Text style={styles.fehler}>{fehler}</Text> : null}
+              <Knopf text="Zurück" onPress={zurueck} />
+            </>
+          ) : null}
+
+          {seite === 'verbindung' && verbindungen.length > 0 ? (
+            <>
+              <Text style={styles.haltestelle}>Nach {verbindungen[nummer].ziel}</Text>
+              <Verbindung verbindung={verbindungen[nummer]} jetzt={jetzt} />
+              {!verbindungen[nummer].echt ? <Text style={styles.stand}>Beispieldaten</Text> : null}
+              <Knopf
+                text={nummer < verbindungen.length - 1 ? 'Spätere Verbindung' : 'Zurück zur ersten'}
+                hell
+                onPress={() => setNummer(nummer < verbindungen.length - 1 ? nummer + 1 : 0)}
+              />
+              <Knopf text="Anderes Ziel" onPress={zurueck} />
+            </>
+          ) : null}
         </ScrollView>
       </SafeAreaView>
     </SafeAreaProvider>
@@ -82,13 +208,23 @@ const styles = StyleSheet.create({
   haltestelle: { color: '#ffffff', fontSize: 24, fontWeight: '700' },
   stand: { color: '#9ca3af', fontSize: 15 },
   fehler: { color: '#fca5a5', fontSize: 17, lineHeight: 24 },
-  knopf: {
-    backgroundColor: '#ffa000',
+  hinweis: { color: '#9ca3af', fontSize: 16, lineHeight: 22 },
+  eingabe: {
+    backgroundColor: '#1c1f24',
+    color: '#ffffff',
+    fontSize: 24,
     borderRadius: 14,
-    minHeight: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: '#374151',
   },
-  knopfText: { color: '#111111', fontSize: 22, fontWeight: '700' },
+  vorschlag: { backgroundColor: '#1c1f24', borderRadius: 14, padding: 18, borderWidth: 1, borderColor: '#2b3036' },
+  vorschlagText: { color: '#ffffff', fontSize: 22, fontWeight: '600' },
+  knopf: { borderRadius: 14, minHeight: 64, alignItems: 'center', justifyContent: 'center' },
+  knopfHell: { backgroundColor: '#ffa000' },
+  knopfDunkel: { backgroundColor: '#1c1f24', borderWidth: 2, borderColor: '#ffa000' },
+  knopfText: { fontSize: 22, fontWeight: '700' },
+  textDunkel: { color: '#111111' },
+  textOrange: { color: '#ffa000' },
 });

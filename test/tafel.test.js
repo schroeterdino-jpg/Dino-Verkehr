@@ -87,3 +87,53 @@ test('Beispieldaten zählen mit der Zeit herunter', () => {
   const naechste808b = b.abfahrten.find((x) => x.linie === '808').minuten;
   assert.strictEqual(naechste808a - 1, naechste808b);
 });
+
+const { demoZiele, demoVerbindungen } = require('../src/demo');
+const { kurzText, inMinuten, umstiegText } = require('../src/verbindung');
+
+test('Zielvorschläge: Teil des Namens genügt, Groß und Klein egal', () => {
+  assert.deepStrictEqual(demoZiele('harb'), ['Harburg Bf', 'Harburg Rathaus']);
+  assert.deepStrictEqual(demoZiele('HBF'), ['Hamburg Hbf']);
+  assert.deepStrictEqual(demoZiele('  '), []);
+  assert.deepStrictEqual(demoZiele('xyz'), []);
+});
+
+test('Verbindung nach Harburg: ein Bus, fährt nicht in der Vergangenheit ab', () => {
+  const jetzt = new Date(2026, 11, 18, 14, 49, 0);
+  const liste = demoVerbindungen('Harburg Bf', jetzt);
+  assert.strictEqual(liste.length, 3);
+  for (const v of liste) {
+    assert.strictEqual(v.umstiege, 0);
+    assert.ok(v.ab >= jetzt);
+    assert.ok(v.an > v.ab);
+  }
+  assert.ok(liste[1].ab > liste[0].ab && liste[2].ab > liste[1].ab);
+  assert.strictEqual(liste[0].schritte[0].linie, '142');
+});
+
+test('Verbindung nach Hamburg Hbf: Umstieg mit genug Zeit', () => {
+  const jetzt = new Date(2026, 11, 18, 14, 49, 0);
+  const liste = demoVerbindungen('Hamburg Hbf', jetzt);
+  for (const v of liste) {
+    assert.strictEqual(v.umstiege, 1);
+    const busse = v.schritte.filter((s) => s.art === 'bus');
+    assert.ok(busse[1].ab - busse[0].an >= 3 * 60000, 'Umsteigezeit zu kurz');
+    assert.strictEqual(v.schritte[1].art, 'umsteigen');
+    assert.strictEqual(v.an.getTime(), busse[1].an.getTime());
+  }
+});
+
+test('Unbekanntes Ziel gibt keine Verbindung', () => {
+  assert.deepStrictEqual(demoVerbindungen('Nirgendwo', new Date()), []);
+});
+
+test('Texte zur Verbindung', () => {
+  const jetzt = new Date(2026, 11, 18, 14, 49, 0);
+  assert.strictEqual(inMinuten(new Date(2026, 11, 18, 14, 57, 0), jetzt), 'in 8 Min');
+  assert.strictEqual(inMinuten(new Date(2026, 11, 18, 14, 49, 0), jetzt), 'jetzt');
+  assert.strictEqual(inMinuten(new Date(2026, 11, 18, 16, 5, 0), jetzt), 'um 16:05 Uhr');
+  assert.strictEqual(umstiegText(0), 'ohne Umsteigen');
+  assert.strictEqual(umstiegText(2), '2 Umstiege');
+  const v = { an: new Date(2026, 11, 18, 15, 12), dauerMin: 22, umstiege: 1 };
+  assert.strictEqual(kurzText(v), 'Ankunft 15:12 Uhr, 22 Min, 1 Umstieg');
+});
