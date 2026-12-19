@@ -88,7 +88,7 @@ export default function Karte({ verbindung, position, onZurueck }) {
     halt: erste && typeof erste.vonLat === 'number' ? [erste.vonLat, erste.vonLon, erste.von] : null,
     weg: fussweg ? fussweg.weg : [],
     strecke: rechnung ? rechnung.strecke : [],
-    bus: null, // keine berechnete Position zeigen; echte Positionen kommen später von HVV
+    bus: bus ? { lat: bus.lat, lon: bus.lon, linie: erste.linie + ' ca.' } : null, // ungefähre Position nach Fahrplan, kein GPS
   };
   const datenText = JSON.stringify(daten);
 
@@ -141,7 +141,7 @@ export default function Karte({ verbindung, position, onZurueck }) {
           style={styles.web}
         />
       </View>
-      <Text style={styles.hinweis}>Der Satz oben ist nach Fahrplan und Verspätung gerechnet, keine GPS-Position. Karte: OpenStreetMap, Daten: Transitous und HVV.</Text>
+      <Text style={styles.hinweis}>Das Bus-Symbol zeigt nur die ungefähre Position nach Fahrplan und Verspätung ("ca."), keine GPS-Position. Karte: OpenStreetMap, Daten: Transitous und HVV.</Text>
       <Pressable style={styles.knopf} onPress={onZurueck} accessibilityRole="button">
         <Text style={styles.knopfText}>Zurück</Text>
       </Pressable>
