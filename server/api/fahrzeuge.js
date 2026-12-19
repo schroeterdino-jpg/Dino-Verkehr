@@ -35,7 +35,8 @@ module.exports = async (req, res) => {
   try {
     const r = await fetch(GTI_URL, { method: 'POST', headers: kopfzeilen(koerper, nutzer, passwort), body: koerper });
     if (!r.ok) {
-      res.status(502).json({ fehler: 'HVV hat mit Fehler ' + r.status + ' geantwortet.' });
+      const text = (await r.text()).slice(0, 500); // Meldung von HVV, enthält keine Zugangsdaten
+      res.status(502).json({ fehler: 'HVV hat mit Fehler ' + r.status + ' geantwortet.', hvv: text });
       return;
     }
     const daten = { stand: jetzt, quelle: 'HVV Geofox', fahrten: fahrtenAusAntwort(await r.json()) };
