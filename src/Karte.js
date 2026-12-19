@@ -141,7 +141,7 @@ export default function Karte({ verbindung, position, onZurueck }) {
           style={styles.web}
         />
       </View>
-      <Text style={styles.hinweis}>Das Bus-Symbol zeigt nur die ungefähre Position nach Fahrplan und Verspätung ("ca."), keine GPS-Position. Karte: OpenStreetMap, Daten: Transitous und HVV.</Text>
+      <Text style={styles.hinweis}>Das Symbol zeigt nur die ungefähre Position nach Fahrplan und Verspätung ("ca."), keine GPS-Position. Karte: OpenStreetMap, Daten: Transitous und HVV.</Text>
       <Pressable style={styles.knopf} onPress={onZurueck} accessibilityRole="button">
         <Text style={styles.knopfText}>Zurück</Text>
       </Pressable>

@@ -26,12 +26,12 @@ async function holeHaltestellen(position) {
 }
 
 // Abfahrten einer Haltestelle (aus holeHaltestellen), dazu die Zeile für unten auf der Tafel.
-// Mit "linien" zeigt die Tafel nur noch Busse, die zu einem gewählten Ziel führen.
+// Mit "linien" zeigt die Tafel nur noch Fahrten (Bus und Bahn), die zu einem gewählten Ziel führen.
 async function holeAbfahrten(haltestelle, jetzt = new Date(), linien = null) {
   const antwort = await holen(`/v6/stoptimes?center=${haltestelle.lat},${haltestelle.lon}&radius=120&n=40`);
   let abfahrten = abfahrtenAusAntwort(antwort, haltestelle.name, jetzt);
   if (linien) abfahrten = nurLinien(abfahrten, linien);
-  const meldung = abfahrten.length ? `Fussweg ${haltestelle.minuten} Min` : linien ? 'Kein Bus dorthin' : 'Keine Abfahrten';
+  const meldung = abfahrten.length ? `Fussweg ${haltestelle.minuten} Min` : linien ? 'Keine Fahrt dorthin' : 'Keine Abfahrten';
   return { haltestelle: haltestelle.name, abfahrten, meldung, echt: true };
 }
 

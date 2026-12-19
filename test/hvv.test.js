@@ -24,7 +24,7 @@ test('Kasten liegt um den Ort', () => {
 
 test('Anfrage: nur Busse, Echtzeit, Strecke je nach Wunsch', () => {
   const a = JSON.parse(anfrage({ lat: 53.5, lon: 10.2, vonSek: 1, bisSek: 2 }));
-  assert.ok(a.vehicleTypes.includes('REGIONALBUS') && !a.vehicleTypes.includes('BUS'));
+  assert.ok(a.vehicleTypes.includes('REGIONALBUS') && a.vehicleTypes.includes('S_BAHN') && !a.vehicleTypes.includes('BUS'));
   assert.strictEqual(a.boundingBox.lowerLeft.type, 'EPSG_4326');
   assert.strictEqual(a.realtime, true);
   assert.strictEqual(a.withoutCoords, false);

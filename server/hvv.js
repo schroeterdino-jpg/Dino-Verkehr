@@ -3,8 +3,8 @@
 // sondern nur als Umgebungsvariablen HVV_USER und HVV_PASSWORD bei Vercel.
 const crypto = require('crypto');
 
-// Bus-Arten laut HVV-Anleitung (VehicleType)
-const BUS_ARTEN = ['REGIONALBUS', 'METROBUS', 'NACHTBUS', 'SCHNELLBUS', 'XPRESSBUS', 'AST'];
+// Fahrzeugarten laut HVV-Anleitung (VehicleType): Busse und Bahnen
+const BUS_ARTEN = ['REGIONALBUS', 'METROBUS', 'NACHTBUS', 'SCHNELLBUS', 'XPRESSBUS', 'AST', 'S_BAHN', 'U_BAHN', 'A_BAHN', 'R_BAHN', 'F_BAHN'];
 const GTI_URL = 'https://gti.geofox.de/gti/public/getVehicleMap';
 
 // HMAC-SHA1 über den Text der Anfrage, Schlüssel = Passwort, Ergebnis Base64.

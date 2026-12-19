@@ -123,7 +123,7 @@ export default function App() {
     setFilter(neu);
   }
 
-  // Die Tafel zeigt nur noch Busse zum gewählten Ziel, an der Haltestelle, an der die erste Fahrt beginnt.
+  // Die Tafel zeigt nur noch Fahrten zum gewählten Ziel, an der Haltestelle, an der die erste Fahrt beginnt.
   async function aufTafelZeigen() {
     const v = verbindungen[nummer];
     const linien = linienDerVerbindungen(verbindungen);
@@ -215,7 +215,7 @@ export default function App() {
           {seite === 'start' ? (
             <>
               <Text style={styles.haltestelle}>{ergebnis ? ergebnis.haltestelle : 'Dino Verkehr'}</Text>
-              {filter ? <Text style={styles.filter}>Nur Busse nach {filter.ziel}</Text> : null}
+              {filter ? <Text style={styles.filter}>Nur Bus und Bahn nach {filter.ziel}</Text> : null}
               <Tafel abfahrten={abfahrten} meldung={meldung} />
               {stand ? <Text style={styles.stand}>Stand {uhrzeit(stand)} Uhr</Text> : null}
               {fehler ? <Text style={styles.fehler}>{fehler}</Text> : null}
@@ -232,7 +232,7 @@ export default function App() {
                 </Pressable>
               ))}
               {ergebnis ? <Text style={styles.stand}>Daten: Transitous (transitous.org)</Text> : null}
-              {filter ? <Knopf text="Alle Busse zeigen" onPress={filterLoeschen} laedt={laedt} /> : null}
+              {filter ? <Knopf text="Alle Abfahrten zeigen" onPress={filterLoeschen} laedt={laedt} /> : null}
               <Knopf text="Mein Standort" hell onPress={standortHolen} laedt={laedt} />
               <Knopf text="Ich will nach …" onPress={wohinWillIch} />
             </>
@@ -282,7 +282,7 @@ export default function App() {
               {verbindungen[nummer].schritte.some((x) => x.art === 'bus') ? (
                 <Knopf text="Karte zeigen" hell onPress={() => setSeite('karte')} />
               ) : null}
-              <Knopf text="Nur diese Busse auf der Tafel" onPress={aufTafelZeigen} laedt={laedt} />
+              <Knopf text="Nur diese Fahrten auf der Tafel" onPress={aufTafelZeigen} laedt={laedt} />
               <Knopf text="Anderes Ziel" onPress={zurueck} />
             </>
           ) : null}
