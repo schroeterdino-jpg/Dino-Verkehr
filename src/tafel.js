@@ -26,7 +26,7 @@ function zielKurz(name) {
 function minutenText(abfahrt) {
   const m = abfahrt.minuten;
   if (m <= 0) return { zahl: 'jetzt', einheit: '' };
-  if (m >= 60 && abfahrt.uhrzeit) return { zahl: abfahrt.uhrzeit, einheit: '' };
+  if (m >= 60 && abfahrt.uhrzeit) return { zahl: (abfahrt.tag ? abfahrt.tag + ' ' : '') + abfahrt.uhrzeit, einheit: '' };
   return { zahl: String(m), einheit: 'Min' };
 }
 
@@ -39,7 +39,12 @@ function baueTafel(abfahrten, meldung) {
   const alle = [];
   // Alle Zeilen hören beim Ziel an derselben Stelle auf (Platz für die breiteste Minutenzahl "59 Min"),
   // damit gekürzte Namen gleichmäßig aussehen.
-  const festesZielEnde = rechts('59', rechts('Min', RAND_RECHTS) - LUECKE) - LUECKE - 1;
+  let festesZielEnde = rechts('59', rechts('Min', RAND_RECHTS) - LUECKE) - LUECKE - 1;
+  // Steht bei einer Fahrt ein Wochentag vor der Uhrzeit ("Mo 05:39"), enden alle Ziele etwas früher, damit nichts zusammenstößt.
+  for (const a of (abfahrten || []).slice(0, MAX_ABFAHRTEN)) {
+    const { zahl, einheit } = minutenText(a);
+    if (!einheit) festesZielEnde = Math.min(festesZielEnde, rechts(zahl, RAND_RECHTS) - LUECKE - 1);
+  }
   (abfahrten || []).slice(0, MAX_ABFAHRTEN).forEach((a, i) => {
     const zeile = ERSTE_ZEILE + i * ZEILEN_ABSTAND;
     const { zahl, einheit } = minutenText(a);

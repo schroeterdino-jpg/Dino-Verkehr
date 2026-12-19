@@ -39,23 +39,40 @@ function zweistellig(n) {
   return String(n).padStart(2, '0');
 }
 
+const TAGE_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+function gleicherTag(a, b) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
 // Abfahrten einer Haltestelle (alle Steige mit diesem Namen), die noch nicht weg sind, nach Zeit sortiert.
 function abfahrtenAusAntwort(antwort, haltestelle, jetzt = new Date()) {
   const liste = [];
+  const gesehen = new Map(); // gleiche Fahrt aus zwei Fahrplan-Quellen nur einmal
   for (const s of (antwort && antwort.stopTimes) || []) {
     const p = s.place || {};
     if (p.name !== haltestelle || p.cancelled || !p.departure) continue;
     const zeit = new Date(p.departure);
     const minuten = Math.floor((zeit.getTime() - jetzt.getTime()) / 60000);
     if (minuten < 0) continue;
-    liste.push({
+    const eintrag = {
       linie: String(s.routeShortName || s.displayName || '?'),
       ziel: s.headsign || '',
       minuten,
       uhrzeit: zweistellig(zeit.getHours()) + ':' + zweistellig(zeit.getMinutes()),
       live: s.realTime === true,
       zeit: zeit.getTime(),
-    });
+    };
+    if (!gleicherTag(zeit, jetzt)) eintrag.tag = TAGE_KURZ[zeit.getDay()];
+    const schluessel = eintrag.linie + '|' + eintrag.ziel + '|' + eintrag.zeit;
+    const alt = gesehen.get(schluessel);
+    if (alt) {
+      if (eintrag.live && !alt.live) liste[liste.indexOf(alt)] = eintrag;
+      if (eintrag.live && !alt.live) gesehen.set(schluessel, eintrag);
+      continue;
+    }
+    gesehen.set(schluessel, eintrag);
+    liste.push(eintrag);
   }
   liste.sort((a, b) => a.zeit - b.zeit);
   return liste;

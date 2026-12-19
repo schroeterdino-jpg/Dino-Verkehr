@@ -8,11 +8,17 @@ function uhrzeit(zeit) {
   return zweistellig(zeit.getHours()) + ':' + zweistellig(zeit.getMinutes());
 }
 
-// "in 8 Min", "jetzt" oder die Uhrzeit, wenn es noch länger dauert.
+const TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+
+function gleicherTag(a, b) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+// "in 8 Min", "jetzt" oder die Uhrzeit (mit Wochentag, wenn es nicht heute ist), wenn es noch länger dauert.
 function inMinuten(zeit, jetzt) {
   const m = Math.ceil((zeit - jetzt) / 60000);
   if (m <= 0) return 'jetzt';
-  if (m >= 60) return 'um ' + uhrzeit(zeit) + ' Uhr';
+  if (m >= 60) return (gleicherTag(zeit, jetzt) ? 'um ' : 'am ' + TAGE[zeit.getDay()] + ' um ') + uhrzeit(zeit) + ' Uhr';
   return 'in ' + m + ' Min';
 }
 

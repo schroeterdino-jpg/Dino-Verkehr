@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const { breite, passend, punkte, GLYPHEN } = require('../src/punktschrift');
 const { baueTafel, minutenText, SPALTEN, ZEILEN, ZIEL_SPALTE } = require('../src/tafel');
 const { inMinuten, umstiegText, kurzText } = require('../src/verbindung');
+const RECHTS_TEST = 136; // RAND_RECHTS der Tafel
 
 test('Jeder Buchstabe hat 5 Punkte Breite und höchstens 9 Zeilen', () => {
   for (const [z, g] of Object.entries(GLYPHEN)) {
@@ -79,4 +80,22 @@ test('Texte zur Verbindung', () => {
   assert.strictEqual(umstiegText(2), '2 Umstiege');
   const v = { an: new Date(2026, 11, 18, 15, 12), dauerMin: 22, umstiege: 1 };
   assert.strictEqual(kurzText(v), 'Ankunft 15:12 Uhr, 22 Min, 1 Umstieg');
+});
+
+test('Fahrt an einem anderen Tag zeigt den Wochentag und stößt nicht ans Ziel', () => {
+  assert.strictEqual(minutenText({ minuten: 2000, uhrzeit: '05:39', tag: 'Mo' }).zahl, 'Mo 05:39');
+  const a = { linie: '530', ziel: 'Gallin (b Zarrentin)', minuten: 2000, uhrzeit: '05:39', tag: 'Mo' };
+  const punkteListe = baueTafel([a, { ...a, tag: undefined, minuten: 120 }], '');
+  assert.ok(punkteListe.length > 0);
+  // Ziel (Zeile 0) endet vor "Mo 05:39": kein Punkt des Ziels liegt rechts von (Startspalte der Zeit - 6)
+  const zeitStart = RECHTS_TEST - breite('Mo 05:39') + 1;
+  const zielPunkte = punkteListe.filter(([c, r]) => r < 12 && c >= ZIEL_SPALTE && c < zeitStart - 1);
+  const maxZiel = Math.max(...zielPunkte.map(([c]) => c));
+  assert.ok(maxZiel <= zeitStart - 6, 'Ziel ist zu dicht an der Zeit');
+});
+
+test('Texte: Wochentag, wenn die Abfahrt nicht heute ist', () => {
+  const jetzt = new Date(2026, 11, 19, 5, 17);
+  assert.strictEqual(inMinuten(new Date(2026, 11, 19, 7, 0), jetzt), 'um 07:00 Uhr');
+  assert.strictEqual(inMinuten(new Date(2026, 11, 21, 5, 39), jetzt), 'am Montag um 05:39 Uhr');
 });

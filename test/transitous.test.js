@@ -206,3 +206,17 @@ test('Schwarzenbek passt ganz auf die Tafel und das c ist nicht wie ein o', () =
   const rechtsOffen = (g) => g.zeilen.filter((z) => z[4] === '#').length;
   assert.ok(rechtsOffen(GLYPHEN.o) - rechtsOffen(GLYPHEN.c) >= 3, 'c muss rechts deutlich offen sein');
 });
+
+test('Gleiche Fahrt aus zwei Fahrplan-Quellen erscheint nur einmal, Fahrt an anderem Tag bekommt den Wochentag', () => {
+  const jetzt = new Date(2026, 11, 19, 5, 17); // Samstag, 19.12.2026, 05:17 Ortszeit
+  const montag = new Date(2026, 11, 21, 5, 39);
+  const st = (zeit, extra = {}) => ({
+    routeShortName: '530', headsign: 'Gallin (b Zarrentin)',
+    place: { name: 'Haltestelle', departure: zeit.toISOString(), ...extra }, realTime: false,
+  });
+  const l = abfahrtenAusAntwort({ stopTimes: [st(montag), { ...st(montag), realTime: true }, st(new Date(2026, 11, 19, 5, 40))] }, 'Haltestelle', jetzt);
+  assert.strictEqual(l.length, 2);
+  assert.strictEqual(l[0].tag, undefined); // heute
+  assert.strictEqual(l[1].tag, 'Mo');
+  assert.strictEqual(l[1].live, true); // die Fassung mit Echtzeit bleibt
+});
