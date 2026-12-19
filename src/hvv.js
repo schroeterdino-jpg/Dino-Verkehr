@@ -17,11 +17,11 @@ function gleicherName(a, b) {
 }
 
 // Sucht den HVV-Abschnitt zur Fahrt aus der Verbindung: gleiche Linie, gleiche Starthaltestelle,
-// Abfahrt (mit Verspätung) am nächsten an der Zeit von Transitous, höchstens 10 Minuten daneben.
+// Abfahrt (mit Verspätung) am nächsten an der Zeit von Transitous, höchstens 3 Minuten daneben.
 // Ergebnis: { geplantMs, echtMs, verspaetungMin, echtzeit } oder null.
 function findeAbschnitt(fahrten, { linie, von, abMs }) {
   let beste = null;
-  let besterAbstand = 10 * 60000 + 1;
+  let besterAbstand = 3 * 60000 + 1;
   for (const f of fahrten || []) {
     if (String(f.linie) !== String(linie)) continue;
     for (const a of f.abschnitte || []) {
