@@ -30,7 +30,7 @@ export default function Karte({ verbindung, position, onZurueck }) {
           setFehler('');
         }
       } catch (e) {
-        if (aktuell) setFehler('Die Position des Busses konnte gerade nicht geladen werden.');
+        if (aktuell) setFehler('Die Fahrt konnte gerade nicht geladen werden.');
       }
     };
     laden();
@@ -61,7 +61,7 @@ export default function Karte({ verbindung, position, onZurueck }) {
     halt: erste && typeof erste.vonLat === 'number' ? [erste.vonLat, erste.vonLon, erste.von] : null,
     weg: fussweg ? fussweg.weg : [],
     strecke: rechnung ? rechnung.strecke : [],
-    bus: bus ? { lat: bus.lat, lon: bus.lon, linie: erste.linie } : null,
+    bus: null, // keine berechnete Position zeigen; echte Positionen kommen später von HVV
   };
   const datenText = JSON.stringify(daten);
 
@@ -109,7 +109,7 @@ export default function Karte({ verbindung, position, onZurueck }) {
           style={styles.web}
         />
       </View>
-      <Text style={styles.hinweis}>Die Position des Busses ist berechnet (Fahrplan und Verspätung), nicht per GPS. Karte: OpenStreetMap, Daten: Transitous.</Text>
+      <Text style={styles.hinweis}>Der Satz oben ist nach Fahrplan und Verspätung gerechnet, keine GPS-Position. Karte: OpenStreetMap, Daten: Transitous.</Text>
       <Pressable style={styles.knopf} onPress={onZurueck} accessibilityRole="button">
         <Text style={styles.knopfText}>Zurück</Text>
       </Pressable>
