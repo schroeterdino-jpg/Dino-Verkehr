@@ -7,11 +7,11 @@ const { naheHaltestellen, abfahrtenAusAntwort, zieleAusAntwort, verbindungenAusA
 const BASIS = 'https://api.transitous.org/api';
 const KOPF = { 'User-Agent': 'DinoVerkehr/1.0 (privat, github.com/schroeterdino-jpg/Dino-Verkehr)' };
 
-async function holen(pfad) {
+async function holen(pfad, voll = false) {
   const abbruch = new AbortController();
   const timer = setTimeout(() => abbruch.abort(), 12000);
   try {
-    const antwort = await fetch(BASIS + pfad, { headers: KOPF, signal: abbruch.signal });
+    const antwort = await fetch(voll ? pfad : BASIS + pfad, { headers: KOPF, signal: abbruch.signal });
     if (!antwort.ok) throw new Error('Fahrplan-Dienst antwortet mit ' + antwort.status);
     return await antwort.json();
   } finally {
@@ -58,4 +58,12 @@ async function holeFahrt(tripId) {
   return fahrtAusAntwort(antwort);
 }
 
-module.exports = { holeFahrt, holeHaltestellen, holeAbfahrten, sucheZiele, holeVerbindungen };
+// Server-Teil bei Vercel (HVV Geofox). Die Zugangsdaten stehen nur dort, nie in der App.
+const HVV_SERVER = 'https://dino-verkehr-server.vercel.app';
+
+async function holeHvvFahrten(lat, lon) {
+  const antwort = await holen(HVV_SERVER + '/api/fahrzeuge?lat=' + lat + '&lon=' + lon + '&radius=2500', true);
+  return Array.isArray(antwort.fahrten) ? antwort.fahrten : [];
+}
+
+module.exports = { holeHvvFahrten, holeFahrt, holeHaltestellen, holeAbfahrten, sucheZiele, holeVerbindungen };

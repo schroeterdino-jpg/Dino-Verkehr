@@ -31,7 +31,7 @@ module.exports = async (req, res) => {
     return;
   }
   const sek = Math.floor(jetzt / 1000);
-  const koerper = anfrage({ lat, lon, radiusM: radius, vonSek: sek - 300, bisSek: sek + 600 });
+  const koerper = anfrage({ lat, lon, radiusM: radius, vonSek: sek - 300, bisSek: sek + 5400, mitStrecke: false });
   try {
     const r = await fetch(GTI_URL, { method: 'POST', headers: kopfzeilen(koerper, nutzer, passwort), body: koerper });
     if (!r.ok) {

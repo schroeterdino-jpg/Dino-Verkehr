@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { holeFahrt } from './daten';
+import { holeFahrt, holeHvvFahrten } from './daten';
+import { findeAbschnitt, hvvText } from './hvv';
 import { haltIndex, lageText, positionZu, streckeZwischen } from './karte';
 import { karteHtml } from './karteHtml';
 import { inMinuten, uhrzeit } from './verbindung';
@@ -16,6 +17,8 @@ export default function Karte({ verbindung, position, onZurueck }) {
   const [fahrt, setFahrt] = useState(null);
   const [fehler, setFehler] = useState('');
   const [jetzt, setJetzt] = useState(Date.now());
+  const [hvv, setHvv] = useState(null);
+  const [hvvFehler, setHvvFehler] = useState(false);
   const web = useRef(null);
   const html = useMemo(() => karteHtml(), []);
 
@@ -31,6 +34,30 @@ export default function Karte({ verbindung, position, onZurueck }) {
         }
       } catch (e) {
         if (aktuell) setFehler('Die Fahrt konnte gerade nicht geladen werden.');
+      }
+    };
+    laden();
+    const t = setInterval(laden, FAHRT_NEU_LADEN_MS);
+    return () => {
+      aktuell = false;
+      clearInterval(t);
+    };
+  }, [erste && erste.tripId]);
+
+  // HVV-Zeiten zum Vergleich (Server-Teil bei Vercel); schlägt das fehl, bleibt die Karte wie sie ist
+  useEffect(() => {
+    if (!erste || typeof erste.vonLat !== 'number') return undefined;
+    let aktuell = true;
+    const laden = async () => {
+      try {
+        const fahrten = await holeHvvFahrten(erste.vonLat, erste.vonLon);
+        const ab = findeAbschnitt(fahrten, { linie: erste.linie, von: erste.von, abMs: erste.ab.getTime() });
+        if (aktuell) {
+          setHvv(ab);
+          setHvvFehler(false);
+        }
+      } catch (e) {
+        if (aktuell) setHvvFehler(true);
       }
     };
     laden();
@@ -97,6 +124,11 @@ export default function Karte({ verbindung, position, onZurueck }) {
         </Text>
       ) : null}
       {lage ? <Text style={styles.lage}>{lage}</Text> : null}
+      {hvv ? (
+        <Text style={styles.zeile}>{hvvText(hvv, erste.ab.getTime(), (ms) => uhrzeit(new Date(ms)))}</Text>
+      ) : (
+        <Text style={styles.hvvLeise}>{hvvFehler ? 'HVV-Zeiten gerade nicht erreichbar.' : 'Keine HVV-Zeit zu dieser Fahrt gefunden.'}</Text>
+      )}
       {fehler ? <Text style={styles.fehler}>{fehler}</Text> : null}
       <View style={styles.karte}>
         <WebView
@@ -109,7 +141,7 @@ export default function Karte({ verbindung, position, onZurueck }) {
           style={styles.web}
         />
       </View>
-      <Text style={styles.hinweis}>Der Satz oben ist nach Fahrplan und Verspätung gerechnet, keine GPS-Position. Karte: OpenStreetMap, Daten: Transitous.</Text>
+      <Text style={styles.hinweis}>Der Satz oben ist nach Fahrplan und Verspätung gerechnet, keine GPS-Position. Karte: OpenStreetMap, Daten: Transitous und HVV.</Text>
       <Pressable style={styles.knopf} onPress={onZurueck} accessibilityRole="button">
         <Text style={styles.knopfText}>Zurück</Text>
       </Pressable>
@@ -118,6 +150,7 @@ export default function Karte({ verbindung, position, onZurueck }) {
 }
 
 const styles = StyleSheet.create({
+  hvvLeise: { color: '#9a9a9a', fontSize: 15 },
   alles: { flex: 1, padding: 16, gap: 8 },
   kopf: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   linieKasten: { backgroundColor: '#ffa000', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
