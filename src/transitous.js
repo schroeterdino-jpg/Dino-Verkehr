@@ -51,8 +51,9 @@ function abfahrtenAusAntwort(antwort, haltestelle, jetzt = new Date()) {
   const gesehen = new Map(); // gleiche Fahrt aus zwei Fahrplan-Quellen nur einmal
   for (const s of (antwort && antwort.stopTimes) || []) {
     const p = s.place || {};
-    if (p.name !== haltestelle || p.cancelled || !p.departure) continue;
-    const zeit = new Date(p.departure);
+    const abfahrtZeit = p.departure || p.scheduledDeparture;
+    if (p.name !== haltestelle || !abfahrtZeit) continue;
+    const zeit = new Date(abfahrtZeit);
     const minuten = Math.floor((zeit.getTime() - jetzt.getTime()) / 60000);
     if (minuten < 0) continue;
     const eintrag = {
@@ -63,12 +64,13 @@ function abfahrtenAusAntwort(antwort, haltestelle, jetzt = new Date()) {
       live: s.realTime === true,
       zeit: zeit.getTime(),
     };
+    if (p.cancelled || s.cancelled) eintrag.ausfall = true;
     if (!gleicherTag(zeit, jetzt)) eintrag.tag = TAGE_KURZ[zeit.getDay()];
     const schluessel = eintrag.linie + '|' + eintrag.ziel + '|' + eintrag.zeit;
     const alt = gesehen.get(schluessel);
     if (alt) {
-      if (eintrag.live && !alt.live) liste[liste.indexOf(alt)] = eintrag;
-      if (eintrag.live && !alt.live) gesehen.set(schluessel, eintrag);
+      if (eintrag.live && !alt.live && !eintrag.ausfall) liste[liste.indexOf(alt)] = eintrag;
+      if (eintrag.live && !alt.live && !eintrag.ausfall) gesehen.set(schluessel, eintrag);
       continue;
     }
     gesehen.set(schluessel, eintrag);
@@ -95,6 +97,19 @@ function zieleAusAntwort(liste, position, maximal = 6) {
     (nahe ? nah : fern).push(eintrag);
   }
   return nah.concat(fern).slice(0, maximal);
+}
+
+// Hinweis für die Meldungszeile: wann man losgehen muss, um die nächste erreichbare Fahrt zu bekommen.
+// fussMin: Minuten zu Fuß bis zur Haltestelle. Gibt '' zurück, wenn es keinen sinnvollen Hinweis gibt.
+function losgehHinweis(abfahrten, fussMin) {
+  for (const a of abfahrten || []) {
+    if (a.ausfall || a.tag) continue;
+    if (a.minuten < fussMin) continue; // nicht mehr zu schaffen
+    const warten = a.minuten - fussMin;
+    if (warten >= 60) return '';
+    return warten <= 0 ? 'Jetzt los! ' + a.linie : a.linie + ' in ' + warten + ' Min los';
+  }
+  return '';
 }
 
 function leistungsName(l) {
@@ -191,4 +206,5 @@ module.exports = {
   abfahrtenAusAntwort,
   zieleAusAntwort,
   verbindungenAusAntwort,
+  losgehHinweis,
 };

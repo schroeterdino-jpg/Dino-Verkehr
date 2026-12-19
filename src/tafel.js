@@ -25,6 +25,7 @@ function zielKurz(name) {
 // Was rechts steht: "2 Min", "jetzt" oder bei langer Wartezeit die Uhrzeit.
 function minutenText(abfahrt) {
   const m = abfahrt.minuten;
+  if (abfahrt.ausfall) return { zahl: 'Ausfall', einheit: '' };
   if (m <= 0) return { zahl: 'jetzt', einheit: '' };
   if (m >= 60 && abfahrt.uhrzeit) return { zahl: (abfahrt.tag ? abfahrt.tag + ' ' : '') + abfahrt.uhrzeit, einheit: '' };
   return { zahl: String(m), einheit: 'Min' };

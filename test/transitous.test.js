@@ -41,11 +41,13 @@ const ANTWORT = {
   ],
 };
 
-test('Abfahrten: nur diese Haltestelle, nichts Vergangenes, nichts Ausgefallenes, nach Zeit', () => {
+test('Abfahrten: nur diese Haltestelle, nichts Vergangenes, Ausfälle markiert, nach Zeit', () => {
   const l = abfahrtenAusAntwort(ANTWORT, 'Bf. Schwarzenbek', JETZT);
-  assert.deepStrictEqual(l.map((a) => a.linie), ['8524', '8810']);
-  assert.deepStrictEqual(l.map((a) => a.minuten), [8, 15]);
-  assert.strictEqual(l[1].live, true);
+  assert.deepStrictEqual(l.map((a) => a.linie), ['8524', '8870', '8810']);
+  assert.deepStrictEqual(l.map((a) => a.minuten), [8, 10, 15]);
+  assert.strictEqual(l[1].ausfall, true);
+  assert.strictEqual(l[0].ausfall, undefined);
+  assert.strictEqual(l[2].live, true);
   assert.strictEqual(l[0].live, false);
   assert.deepStrictEqual(abfahrtenAusAntwort({}, 'x', JETZT), []);
 });

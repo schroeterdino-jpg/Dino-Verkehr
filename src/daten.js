@@ -2,7 +2,7 @@
 // Haltestellen und Abfahrten kommen echt von Transitous (freier Fahrplan-Dienst, ohne Anmeldung).
 // Auch Zielvorschläge und Verbindungen kommen von dort.
 const { fahrtAusAntwort } = require('./karte');
-const { naheHaltestellen, abfahrtenAusAntwort, zieleAusAntwort, verbindungenAusAntwort, nurLinien } = require('./transitous');
+const { naheHaltestellen, abfahrtenAusAntwort, zieleAusAntwort, verbindungenAusAntwort, nurLinien, losgehHinweis } = require('./transitous');
 
 const BASIS = 'https://api.transitous.org/api';
 const KOPF = { 'User-Agent': 'DinoVerkehr/1.0 (privat, github.com/schroeterdino-jpg/Dino-Verkehr)' };
@@ -31,7 +31,7 @@ async function holeAbfahrten(haltestelle, jetzt = new Date(), linien = null) {
   const antwort = await holen(`/v6/stoptimes?center=${haltestelle.lat},${haltestelle.lon}&radius=120&n=40`);
   let abfahrten = abfahrtenAusAntwort(antwort, haltestelle.name, jetzt);
   if (linien) abfahrten = nurLinien(abfahrten, linien);
-  const meldung = abfahrten.length ? `Fussweg ${haltestelle.minuten} Min` : linien ? 'Keine Fahrt dorthin' : 'Keine Abfahrten';
+  const meldung = abfahrten.length ? losgehHinweis(abfahrten, haltestelle.minuten) || `Fussweg ${haltestelle.minuten} Min` : linien ? 'Keine Fahrt dorthin' : 'Keine Abfahrten';
   return { haltestelle: haltestelle.name, abfahrten, meldung, echt: true };
 }
 

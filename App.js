@@ -9,6 +9,8 @@ import Karte from './src/Karte';
 import { holeAbfahrten, holeHaltestellen, holeVerbindungen, sucheZiele } from './src/daten';
 import { uhrzeit } from './src/verbindung';
 import { linienDerVerbindungen } from './src/transitous';
+import { festSchalten, merken } from './src/gemerkt';
+import { zieleLaden, zieleSpeichern } from './src/speicher';
 
 const AKTUALISIEREN_ALLE_MS = 20000;
 
@@ -42,10 +44,20 @@ export default function App() {
   const [jetzt, setJetzt] = useState(new Date());
   const [haltestellen, setHaltestellen] = useState([]);
   const [sucheFehler, setSucheFehler] = useState(false);
+  const [gemerkt, setGemerkt] = useState([]);
   const position = useRef(null);
   const gewaehlt = useRef(null);
   const [filter, setFilter] = useState(null);
   const filterRef = useRef(null);
+
+  useEffect(() => {
+    zieleLaden().then(setGemerkt);
+  }, []);
+
+  function zieleAendern(neu) {
+    setGemerkt(neu);
+    zieleSpeichern(neu);
+  }
 
   const laden = useCallback(async () => {
     if (!gewaehlt.current) return;
@@ -107,6 +119,7 @@ export default function App() {
         setFehler('Zu diesem Ziel wurde keine Verbindung gefunden.');
         return;
       }
+      zieleAendern(merken(gemerkt, ziel, Date.now()));
       setVerbindungen(liste);
       setNummer(0);
       setJetzt(new Date());
@@ -251,6 +264,28 @@ export default function App() {
                 autoCorrect={false}
               />
               <Text style={styles.hinweis}>Tippen, oder auf der Tastatur das Mikrofon drücken und das Ziel sagen.</Text>
+              {eingabe.trim().length < 2 && gemerkt.length > 0 ? (
+                <>
+                  <Text style={styles.hinweis}>Deine Ziele:</Text>
+                  {gemerkt.map((z) => (
+                    <View key={z.id} style={styles.merkZeile}>
+                      <Pressable style={[styles.vorschlag, styles.merkZiel]} onPress={() => zielWaehlen(z)} accessibilityRole="button">
+                        <Text style={styles.vorschlagText}>{z.name}</Text>
+                        {z.ort ? <Text style={styles.hinweis}>{z.ort}</Text> : null}
+                      </Pressable>
+                      <Pressable
+                        style={styles.stern}
+                        onPress={() => zieleAendern(festSchalten(gemerkt, z.id))}
+                        accessibilityRole="button"
+                        accessibilityLabel={z.fest ? 'Ziel nicht mehr fest merken' : 'Ziel fest merken'}
+                      >
+                        <Text style={[styles.sternText, z.fest ? styles.sternAn : null]}>{z.fest ? '★' : '☆'}</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                  <Text style={styles.hinweis}>Mit dem Stern bleibt ein Ziel immer oben.</Text>
+                </>
+              ) : null}
               {vorschlaege.map((z) => (
                 <Pressable key={z.id} style={styles.vorschlag} onPress={() => zielWaehlen(z)} accessibilityRole="button">
                   <Text style={styles.vorschlagText}>{z.name}</Text>
@@ -293,6 +328,11 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  merkZeile: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+  merkZiel: { flex: 1 },
+  stern: { width: 64, borderRadius: 14, backgroundColor: '#1c1f24', borderWidth: 1, borderColor: '#2b3036', alignItems: 'center', justifyContent: 'center' },
+  sternText: { color: '#9ca3af', fontSize: 34 },
+  sternAn: { color: '#ffa000' },
   seite: { flex: 1, backgroundColor: '#111111' },
   inhalt: { padding: 16, gap: 14 },
   haltestelle: { color: '#ffffff', fontSize: 24, fontWeight: '700' },
