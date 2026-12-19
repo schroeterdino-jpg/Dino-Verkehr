@@ -3,6 +3,8 @@
 // sondern nur als Umgebungsvariablen HVV_USER und HVV_PASSWORD bei Vercel.
 const crypto = require('crypto');
 
+// Bus-Arten laut HVV-Anleitung (VehicleType)
+const BUS_ARTEN = ['REGIONALBUS', 'METROBUS', 'NACHTBUS', 'SCHNELLBUS', 'XPRESSBUS', 'AST'];
 const GTI_URL = 'https://gti.geofox.de/gti/public/getVehicleMap';
 
 // HMAC-SHA1 über den Text der Anfrage, Schlüssel = Passwort, Ergebnis Base64.
@@ -24,8 +26,8 @@ function kasten(lat, lon, radiusM) {
   const dLat = radiusM / 111320;
   const dLon = radiusM / (111320 * Math.cos((lat * Math.PI) / 180));
   return {
-    lowerLeft: { x: round(lon - dLon), y: round(lat - dLat) },
-    upperRight: { x: round(lon + dLon), y: round(lat + dLat) },
+    lowerLeft: { x: round(lon - dLon), y: round(lat - dLat), type: 'EPSG_4326' },
+    upperRight: { x: round(lon + dLon), y: round(lat + dLat), type: 'EPSG_4326' },
   };
 }
 
@@ -42,7 +44,7 @@ function anfrage({ lat, lon, radiusM = 1500, vonSek, bisSek, mitStrecke = true, 
     periodEnd: bisSek,
     withoutCoords: !mitStrecke,
     coordinateType: 'EPSG_4326',
-    vehicleTypes: ['BUS'],
+    vehicleTypes: BUS_ARTEN,
     realtime: true,
   });
 }
@@ -67,4 +69,4 @@ function fahrtenAusAntwort(antwort) {
   }));
 }
 
-module.exports = { GTI_URL, unterschreiben, kopfzeilen, kasten, anfrage, fahrtenAusAntwort };
+module.exports = { BUS_ARTEN, GTI_URL, unterschreiben, kopfzeilen, kasten, anfrage, fahrtenAusAntwort };
